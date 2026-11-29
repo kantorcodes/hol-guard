@@ -282,6 +282,36 @@ def test_fail_closed_response_uses_the_native_contract_renderer(monkeypatch: pyt
     }
 
 
+def test_fail_closed_response_prefers_the_native_hook_render_operation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, object] = {}
+
+    def render(harness: str, event_name: str, **kwargs: object) -> dict[str, object]:
+        seen.update(harness=harness, event_name=event_name, **kwargs)
+        return {"from": "hook-render", "policy_action": "block"}
+
+    monkeypatch.setattr(hook_fail_closed, "native_render_fail_closed_response", render)
+    assert hook_fail_closed.fail_closed_response(
+        "claude_code",
+        "userPromptSubmitted",
+        reason="Unavailable.",
+        reason_code="native_hook_worker_unavailable",
+        prompt_reason="Prompt unavailable.",
+        guard_home=_HOME,
+        deadline=12.0,
+    ) == {"from": "hook-render", "policy_action": "block"}
+    assert seen == {
+        "harness": "claude-code",
+        "event_name": "userPromptSubmitted",
+        "reason": "Unavailable.",
+        "reason_code": "native_hook_worker_unavailable",
+        "prompt_reason": "Prompt unavailable.",
+        "guard_home": _HOME,
+        "deadline": 12.0,
+    }
+
+
 def test_review_render_failure_drops_a_raw_approval_url(monkeypatch: pytest.MonkeyPatch) -> None:
     """A fixed deny carries no signed link, so it carries no raw link either."""
 
